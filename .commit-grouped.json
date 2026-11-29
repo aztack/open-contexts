@@ -1,0 +1,13 @@
+{
+  "scopes": [
+    {
+      "name": "tooling",
+      "patterns": [".agents/skills/", ".vscode/", ".commit-grouped.json"]
+    },
+    {
+      "name": "app",
+      "patterns": ["Sources/OpenContexts/"]
+    }
+  ],
+  "order": ["global", "tooling", "app", "docs", "lock"]
+}

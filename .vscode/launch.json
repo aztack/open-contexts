@@ -1,0 +1,24 @@
+{
+  "configurations": [
+    {
+      "type": "swift",
+      "request": "launch",
+      "args": [],
+      "cwd": "${workspaceFolder:open-contexts}",
+      "name": "Debug OpenContexts",
+      "target": "OpenContexts",
+      "configuration": "debug",
+      "preLaunchTask": "swift: Build Debug OpenContexts"
+    },
+    {
+      "type": "swift",
+      "request": "launch",
+      "args": [],
+      "cwd": "${workspaceFolder:open-contexts}",
+      "name": "Release OpenContexts",
+      "target": "OpenContexts",
+      "configuration": "release",
+      "preLaunchTask": "swift: Build Release OpenContexts"
+    }
+  ]
+}
