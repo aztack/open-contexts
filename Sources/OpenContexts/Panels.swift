@@ -1343,15 +1343,25 @@ final class SwitcherPanel: NSPanel {
     func update(results: [WindowSearch.Match], selectedIndex: Int, resetHover: Bool = false,
                 groupBySpace: Bool = false,
                 query: String = "", totalWindowCount: Int? = nil, language: AppLanguage = .system,
-                searchFocused: Bool = false, scope: GroupScope? = nil) {
+                searchFocused: Bool = false, searchTextSelected: Bool = false, scope: GroupScope? = nil) {
         if resetHover {
             hoverOrigin = NSEvent.mouseLocation
         }
         let groupChanged = updateGroupBar(scope, language: language)
-        queryLabel.stringValue = query.isEmpty ? L10n.text("Type an app name or window title", language: language) : query
-        queryLabel.textColor = query.isEmpty ? .secondaryLabelColor : .labelColor
+        var queryAttributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 13),
+            .foregroundColor: query.isEmpty ? NSColor.secondaryLabelColor : NSColor.labelColor
+        ]
+        if searchTextSelected {
+            queryAttributes[.foregroundColor] = NSColor.selectedTextColor
+            queryAttributes[.backgroundColor] = NSColor.selectedTextBackgroundColor
+        }
+        queryLabel.attributedStringValue = NSAttributedString(
+            string: query.isEmpty ? L10n.text("Type an app name or window title", language: language) : query,
+            attributes: queryAttributes
+        )
         queryLabel.setAccessibilityLabel(L10n.text("Window search", language: language))
-        updateSearchCaret(focused: searchFocused, empty: query.isEmpty)
+        updateSearchCaret(focused: searchFocused && !searchTextSelected, empty: query.isEmpty)
         countLabel.stringValue = L10n.format(query.allSatisfy(\.isWhitespace) ? "%@ windows" : "%@ results",
                                             String(results.count), language: language)
         let emptyGroup = scope?.selectedID != nil && totalWindowCount == 0

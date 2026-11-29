@@ -84,6 +84,7 @@ enum SwitcherAction: Equatable {
     case groupArrow(Int, shifted: Bool)
     case toggleGroups
     case search(String)
+    case selectAllSearch
     case commit
     case cancel
 }
@@ -93,6 +94,7 @@ private struct ShortcutState {
     private(set) var isSearchSession = false
     private(set) var heldModifiers: CGEventFlags = []
     private(set) var searchQuery = ""
+    private(set) var isSearchTextSelected = false
 
     mutating func beginSearch(allowed: Bool) -> SwitcherAction? {
         guard !isSwitching, allowed else { return nil }
@@ -100,6 +102,7 @@ private struct ShortcutState {
         isSearchSession = true
         heldModifiers = []
         searchQuery = ""
+        isSearchTextSelected = false
         return .beginSearch
     }
 
@@ -110,6 +113,7 @@ private struct ShortcutState {
         isSearchSession = false
         heldModifiers = modifiers
         searchQuery = ""
+        isSearchTextSelected = false
         return .begin(currentAppOnly: currentAppOnly, reverse: reverse)
     }
 
@@ -120,13 +124,22 @@ private struct ShortcutState {
     mutating func appendToSearch(_ characters: String) -> SwitcherAction? {
         guard isSwitching, !characters.isEmpty,
               characters.unicodeScalars.allSatisfy({ (32...126).contains($0.value) }) else { return nil }
-        searchQuery += characters
+        searchQuery = isSearchTextSelected ? characters : searchQuery + characters
+        isSearchTextSelected = false
         return .search(searchQuery)
+    }
+
+    mutating func selectAllSearch() -> SwitcherAction? {
+        guard isSwitching else { return nil }
+        isSearchTextSelected = !searchQuery.isEmpty
+        return .selectAllSearch
     }
 
     mutating func deleteFromSearch(byWord: Bool) -> SwitcherAction? {
         guard isSwitching else { return nil }
-        if !searchQuery.isEmpty {
+        if isSearchTextSelected {
+            searchQuery = ""
+        } else if !searchQuery.isEmpty {
             if byWord {
                 let text = NSAttributedString(string: searchQuery)
                 let wordStart = text.nextWord(from: text.length, forward: false)
@@ -135,6 +148,7 @@ private struct ShortcutState {
                 searchQuery.removeLast()
             }
         }
+        isSearchTextSelected = false
         return .search(searchQuery)
     }
 
@@ -144,6 +158,7 @@ private struct ShortcutState {
         isSearchSession = false
         heldModifiers = []
         searchQuery = ""
+        isSearchTextSelected = false
         return commit ? .commit : .cancel
     }
 }
@@ -369,6 +384,14 @@ final class ShortcutController: ObservableObject {
                allWindowsShortcut.matches(keyCode: keyCode, flags: flags)
                 || currentAppShortcut.matches(keyCode: keyCode, flags: flags) {
                 return state.step(flags.contains(.maskShift) ? -1 : 1)
+            }
+            // Holding Command in the ordinary switcher still types the letter A.
+            if state.isSearchSession, !shifted, keyCode == 0, modifiers == .maskCommand {
+                return state.selectAllSearch()
+            }
+            if !shifted, modifiers.subtracting(state.heldModifiers) == .maskControl {
+                if keyCode == 45 { return state.step(1) }
+                if keyCode == 35 { return state.step(-1) }
             }
             switch keyCode {
             case 48, 50:

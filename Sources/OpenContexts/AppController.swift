@@ -27,6 +27,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var switchingGroupIDs: [String: String] = [:]
     private var switchingGroupCounts: [String: Int] = [:]
     private var searchQuery = ""
+    private var isSearchTextSelected = false
     private var selectionBeforeSearch: String?
     private var selectedIndex = 0
     private var currentAppOnly: Bool?
@@ -302,12 +303,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         case .toggleGroups:
             toggleSwitcherGroups()
+        case .selectAllSearch:
+            isSearchTextSelected = !searchQuery.isEmpty
+            updateSwitchers()
         case let .search(query):
             guard let currentAppOnly else { return }
             if searchQuery.allSatisfy(\.isWhitespace) {
                 selectionBeforeSearch = selectedWindowID
             }
             searchQuery = query
+            isSearchTextSelected = false
             let windows = switcherWindows(currentAppOnly: currentAppOnly)
             guard !windows.isEmpty else { finishSwitcher(activating: nil); return }
             filterSwitcherWindows(windows)
@@ -327,6 +332,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         isSearchSession = false
         dismissSidebar()
         searchQuery = ""
+        isSearchTextSelected = false
         selectionBeforeSearch = nil
         self.currentAppOnly = currentAppOnly
         currentAppPID = currentAppOnly ? NSWorkspace.shared.frontmostApplication?.processIdentifier : nil
@@ -434,7 +440,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             panel.update(results: switchingResults, selectedIndex: selectedIndex, resetHover: resetHover || !isPresented,
                          groupBySpace: settings.showWindowsFromAllDesktops,
                          query: searchQuery, totalWindowCount: switchingWindowCount, language: settings.language,
-                         searchFocused: isSearchSession, scope: scope)
+                         searchFocused: isSearchSession, searchTextSelected: isSearchTextSelected, scope: scope)
             if !isPresented { panel.present() }
         }
     }
@@ -470,6 +476,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         switchingGroupIDs = [:]
         switchingGroupCounts = [:]
         searchQuery = ""
+        isSearchTextSelected = false
         selectionBeforeSearch = nil
         selectedIndex = 0
         currentAppOnly = nil
