@@ -303,16 +303,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case .toggleGroups:
             toggleSwitcherGroups()
         case let .search(query):
-            let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
             guard let currentAppOnly else { return }
-            if searchQuery.isEmpty {
+            if searchQuery.allSatisfy(\.isWhitespace) {
                 selectionBeforeSearch = selectedWindowID
             }
             searchQuery = query
             let windows = switcherWindows(currentAppOnly: currentAppOnly)
             guard !windows.isEmpty else { finishSwitcher(activating: nil); return }
             filterSwitcherWindows(windows)
-            selectedIndex = query.isEmpty
+            selectedIndex = query.allSatisfy(\.isWhitespace)
                 ? selectionBeforeSearch.flatMap { id in switchingResults.firstIndex { $0.window.id == id } } ?? 0
                 : 0
             updateSwitchers(resetHover: true)

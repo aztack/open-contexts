@@ -875,7 +875,9 @@ final class SidebarPanel: NSPanel, NSMenuDelegate {
     }
 
     private static func contentHeight(groupCount: Int, windowCount: Int, showCreateGroup: Bool) -> CGFloat {
-        12 + CGFloat(groupCount * 32 + windowCount * 25 + (showCreateGroup ? 30 : 0) + 12)
+        let rowsHeight = groupCount * 32 + windowCount * 25
+        let createGroupHeight = showCreateGroup ? 30 : 0
+        return 12 + CGFloat(rowsHeight + createGroupHeight + 12)
     }
 
     private func createGroup() {
@@ -1345,13 +1347,12 @@ final class SwitcherPanel: NSPanel {
         if resetHover {
             hoverOrigin = NSEvent.mouseLocation
         }
-        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let groupChanged = updateGroupBar(scope, language: language)
         queryLabel.stringValue = query.isEmpty ? L10n.text("Type an app name or window title", language: language) : query
         queryLabel.textColor = query.isEmpty ? .secondaryLabelColor : .labelColor
         queryLabel.setAccessibilityLabel(L10n.text("Window search", language: language))
         updateSearchCaret(focused: searchFocused, empty: query.isEmpty)
-        countLabel.stringValue = L10n.format(query.isEmpty ? "%@ windows" : "%@ results",
+        countLabel.stringValue = L10n.format(query.allSatisfy(\.isWhitespace) ? "%@ windows" : "%@ results",
                                             String(results.count), language: language)
         let emptyGroup = scope?.selectedID != nil && totalWindowCount == 0
         emptyTitle.stringValue = L10n.text(emptyGroup ? "No windows in this group" : "No matching windows", language: language)
@@ -2866,7 +2867,7 @@ enum PanelSmokeCheck {
         switcher.update(results: searchWindows, selectedIndex: 0, resetHover: true, query: "  " + searchQuery + "  ",
                         totalWindowCount: switcherWindows.count, language: .zh)
         let searched = searchWindows.count == 1 && switcher.frame == originalFrame
-            && switcher.smokeSearchHeader.query == searchQuery && switcher.smokeSearchHeader.count == "1 个结果"
+            && switcher.smokeSearchHeader.query == "  " + searchQuery + "  " && switcher.smokeSearchHeader.count == "1 个结果"
             && !switcher.smokeSearchHeader.empty && switcher.smokeHighlightedIndices == [0]
             && switcher.smokeSearchHighlightsAreValid
         switcher.smokeMove(to: 0, pointer: switcher.smokeHoverOrigin)
@@ -2878,12 +2879,12 @@ enum PanelSmokeCheck {
             && !switcher.smokeSearchHeader.hasSelection
         switcher.update(results: switcherResults, selectedIndex: initialIndex, language: .en)
         switcher.update(results: switcherResults, selectedIndex: initialIndex, query: " \t ", language: .en)
-        let cleared = switcher.smokeSearchHeader.query == "Type an app name or window title"
+        let whitespaceOnly = switcher.smokeSearchHeader.query == " \t "
             && switcher.smokeSearchHeader.count == "200 windows" && !switcher.smokeSearchHeader.empty
             && switcher.smokeLayoutIsValid && switcher.smokeHighlightedIndices == [initialIndex]
         let valid = initial && still && moved && mouseSelected && keyboardSelected
             && keyboardHeld && movedAgain && mouseSelectedAgain && reset
-            && searched && searchKeptSelection && noResults && cleared
+            && searched && searchKeptSelection && noResults && whitespaceOnly
         let longTitleWindows = [
             WindowInfo(id: "long-title", appID: "chrome", appName: "Google Chrome",
                        title: String(repeating: "OpenContexts window search and a long browser title — ", count: 20),

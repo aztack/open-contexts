@@ -124,9 +124,17 @@ private struct ShortcutState {
         return .search(searchQuery)
     }
 
-    mutating func deleteFromSearch() -> SwitcherAction? {
+    mutating func deleteFromSearch(byWord: Bool) -> SwitcherAction? {
         guard isSwitching else { return nil }
-        if !searchQuery.isEmpty { searchQuery.removeLast() }
+        if !searchQuery.isEmpty {
+            if byWord {
+                let text = NSAttributedString(string: searchQuery)
+                let wordStart = text.nextWord(from: text.length, forward: false)
+                searchQuery = (searchQuery as NSString).substring(to: wordStart)
+            } else {
+                searchQuery.removeLast()
+            }
+        }
         return .search(searchQuery)
     }
 
@@ -370,7 +378,7 @@ final class ShortcutController: ObservableObject {
             case 125:
                 return state.step(1)
             case 51:
-                return state.deleteFromSearch()
+                return state.deleteFromSearch(byWord: flags.contains(.maskAlternate))
             case 53:
                 return state.finish(commit: false)
             default:
