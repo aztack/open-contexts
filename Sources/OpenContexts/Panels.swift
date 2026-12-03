@@ -1099,9 +1099,9 @@ final class SidebarPanel: NSPanel, NSMenuDelegate {
     }
 
     fileprivate func smokeApplyBadges(_ badges: [String: String]) { updateBadges(badges) }
-    fileprivate func smokeBadgesAreValid(text: String, diameter: CGFloat) -> Bool {
+    fileprivate func smokeBadgesAreValid(text: String) -> Bool {
         let rows = sidebarRows.filter { if case .window = $0.style { return true }; return false }
-        return !rows.isEmpty && rows.allSatisfy { $0.smokeBadgeIsValid(text: text, diameter: diameter) }
+        return !rows.isEmpty && rows.allSatisfy { $0.smokeBadgeIsValid(text: text) }
     }
     fileprivate var smokeDotBadgesAreValid: Bool {
         let rows = sidebarRows.filter { if case .window = $0.style { return true }; return false }
@@ -1615,7 +1615,42 @@ final class SwitcherPanel: NSPanel {
 }
 
 @MainActor
+private final class BadgeLabelCell: NSTextFieldCell {
+    override func drawInterior(withFrame cellFrame: NSRect, in controlView: NSView) {
+        let textHeight = attributedStringValue.size().height
+        var centered = cellFrame
+        if centered.height > textHeight {
+            centered.origin.y += (centered.height - textHeight) / 2
+            centered.size.height = textHeight
+        }
+        super.drawInterior(withFrame: centered, in: controlView)
+    }
+}
+
+@MainActor
 private final class BadgeLabel: NSTextField {
+    static let badgeFont = NSFont.systemFont(ofSize: 8, weight: .semibold)
+
+    init() {
+        super.init(frame: .zero)
+        cell = BadgeLabelCell(textCell: "")
+        isEditable = false
+        isSelectable = false
+        isBordered = false
+        isBezeled = false
+        drawsBackground = false
+        alignment = .center
+        font = Self.badgeFont
+        textColor = .white
+        usesSingleLineMode = true
+        lineBreakMode = .byClipping
+        wantsLayer = true
+        layer?.backgroundColor = NSColor.systemRed.cgColor
+        translatesAutoresizingMaskIntoConstraints = false
+    }
+
+    required init?(coder: NSCoder) { nil }
+
     override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 0) }
 }
 
@@ -1690,14 +1725,8 @@ private final class SidebarItemView: NSView, NSDraggingSource {
             iconView = imageView
             imageView.translatesAutoresizingMaskIntoConstraints = false
             addSubview(imageView)
-            let badgeLabel = BadgeLabel(labelWithString: "")
+            let badgeLabel = BadgeLabel()
             self.badgeLabel = badgeLabel
-            badgeLabel.alignment = .center
-            badgeLabel.font = .systemFont(ofSize: 8, weight: .semibold)
-            badgeLabel.textColor = .white
-            badgeLabel.wantsLayer = true
-            badgeLabel.layer?.backgroundColor = NSColor.systemRed.cgColor
-            badgeLabel.translatesAutoresizingMaskIntoConstraints = false
             addSubview(badgeLabel)
             let width = badgeLabel.widthAnchor.constraint(equalToConstant: 7)
             let height = badgeLabel.heightAnchor.constraint(equalToConstant: 7)
@@ -1764,14 +1793,21 @@ private final class SidebarItemView: NSView, NSDraggingSource {
         }
         let isDot = value == "•"
         badgeLabel.stringValue = isDot ? "" : value
-        let diameter: CGFloat = isDot ? 7 : max(12, min(20, CGFloat(value.count * 5 + 5)))
-        badgeWidthConstraint?.constant = diameter
-        badgeHeightConstraint?.constant = diameter
+        let size = Self.badgeSize(for: value)
+        badgeWidthConstraint?.constant = size.width
+        badgeHeightConstraint?.constant = size.height
         badgeTrailingConstraint?.constant = isDot ? 1 : 3
         badgeTopConstraint?.constant = isDot ? -1 : -3
-        badgeLabel.layer?.cornerRadius = diameter / 2
+        badgeLabel.layer?.cornerRadius = size.height / 2
         badgeLabel.isHidden = false
         layoutSubtreeIfNeeded()
+    }
+
+    private static func badgeSize(for value: String) -> NSSize {
+        guard value != "•" else { return NSSize(width: 7, height: 7) }
+        let height: CGFloat = 12
+        let textWidth = (value as NSString).size(withAttributes: [.font: BadgeLabel.badgeFont]).width
+        return NSSize(width: max(height, ceil(textWidth + 5)), height: height)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -1823,20 +1859,23 @@ private final class SidebarItemView: NSView, NSDraggingSource {
         }
     }
 
-    fileprivate func smokeBadgeIsValid(text: String, diameter: CGFloat) -> Bool {
+    fileprivate func smokeBadgeIsValid(text: String) -> Bool {
         guard let badgeLabel, !badgeLabel.isHidden else { return false }
         layoutSubtreeIfNeeded()
+        let expected = Self.badgeSize(for: text)
         return badgeLabel.stringValue == text
             && badgeLabel.layer?.backgroundColor == NSColor.systemRed.cgColor
-            && badgeWidthConstraint?.constant == diameter
-            && badgeHeightConstraint?.constant == diameter
+            && badgeWidthConstraint?.constant == expected.width
+            && badgeHeightConstraint?.constant == expected.height
+            && expected.height == 12
+            && (text.count == 1 ? expected.width == expected.height : expected.width > expected.height)
             && badgeTrailingConstraint?.constant == 3
             && badgeTopConstraint?.constant == -3
-            && abs(badgeLabel.frame.width - diameter) < 0.01
-            && abs(badgeLabel.frame.height - diameter) < 0.01
-            && abs((badgeLabel.layer?.bounds.width ?? 0) - diameter) < 0.01
-            && abs((badgeLabel.layer?.bounds.height ?? 0) - diameter) < 0.01
-            && badgeLabel.layer?.cornerRadius == diameter / 2
+            && abs(badgeLabel.frame.width - expected.width) < 0.01
+            && abs(badgeLabel.frame.height - expected.height) < 0.01
+            && abs((badgeLabel.layer?.bounds.width ?? 0) - expected.width) < 0.01
+            && abs((badgeLabel.layer?.bounds.height ?? 0) - expected.height) < 0.01
+            && badgeLabel.layer?.cornerRadius == expected.height / 2
             && iconView?.image != nil
     }
 
@@ -2437,20 +2476,20 @@ enum PanelSmokeCheck {
             }
         }
 
-        for (value, text, diameter) in [
-            ("1" as String?, "1", CGFloat(12)),
-            ("•", "", CGFloat(7)),
-            ("12", "12", CGFloat(15)),
-            (nil, "", CGFloat(0)),
-            ("•", "", CGFloat(7))
+        for (value, text, isDot) in [
+            ("1" as String?, "1", false),
+            ("•", "", true),
+            ("12", "12", false),
+            (nil, "", false),
+            ("•", "", true)
         ] {
             sidebar.smokeApplyBadges(value.map { ["smoke": $0] } ?? [:])
             sidebar.contentView?.layoutSubtreeIfNeeded()
             let valid = value == nil
                 ? sidebar.smokeBadgesAreHidden
-                : diameter == 7
+                : isDot
                     ? sidebar.smokeDotBadgesAreValid
-                    : sidebar.smokeBadgesAreValid(text: text, diameter: diameter)
+                    : sidebar.smokeBadgesAreValid(text: text)
             guard valid else {
                 sidebar.close()
                 return fail("sidebar badge renderer mismatch value=\(value ?? "nil") \(sidebar.smokeBadgeLayoutDescription)")
